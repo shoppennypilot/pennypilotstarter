@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PennyPilot — Starter Edition ($7.99)</title>
+  <meta name="theme-color" content="#065f46">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PennyPilot">
+  <!-- Inline Data-URI Web App Manifest for PWA Support -->
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22PennyPilot%20Starter%22%2C%22short_name%22%3A%22PennyPilot%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%23059669%22%2C%22description%22%3A%22Personal%20Budget%20Tracker%20%E2%80%94%20Zero%20Subscriptions%22%7D">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      overflow-x: hidden;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .donut-segment { transition: stroke-dasharray 0.45s ease, stroke-dashoffset 0.45s ease; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium border border-slate-700/60">
+      <svg class="w-5 h-5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+      <span id="toast-message">Saved</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900 mb-2">Clear all sample data?</h3>
+      <p class="text-sm text-slate-600 mb-6">This removes all current transactions from this browser so you can enter your own numbers. Consider exporting a JSON backup first.</p>
+      <div class="flex gap-3 justify-end">
+        <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Clear Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart PWA "Add to Home Screen" Banner (Android/Desktop Chrome/Edge) -->
+  <div id="pwa-install-banner" class="hidden bg-emerald-900 text-white px-4 py-2.5 border-b border-emerald-800">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-extrabold text-xs flex-shrink-0">PP</div>
+        <div class="text-xs sm:text-sm truncate">
+          <strong class="font-bold">Install PennyPilot App</strong>
+          <span class="hidden sm:inline text-emerald-100"> — Add to your home screen for instant full-screen access.</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button id="btn-pwa-install" class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs px-3.5 py-1.5 rounded-lg transition">Install</button>
+        <button id="btn-pwa-dismiss" class="text-emerald-200 hover:text-white p-1" aria-label="Dismiss install banner">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Safari Guided Install Banner -->
+  <div id="ios-install-banner" class="hidden bg-slate-900 text-white px-4 py-3 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm min-w-0">
+        <svg class="w-5 h-5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <p class="leading-snug">Install on iPhone: Tap <strong>Share</strong> <span class="text-slate-400">then</span> <strong>Add to Home Screen</strong>.</p>
+      </div>
+      <button id="btn-ios-dismiss" class="text-slate-400 hover:text-white p-1 flex-shrink-0" aria-label="Dismiss iOS banner">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shadow-sm shadow-emerald-600/20 flex-shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight truncate">PennyPilot Starter</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">$7.99</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Header Right Controls -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a href="https://selar.com/m/pennypilot" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl border border-emerald-200/70 transition">
+          Upgrade to Complete ($14.99)
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+        </a>
+        <div class="relative">
+          <label for="currency-select" class="sr-only">Currency</label>
+          <select id="currency-select" class="appearance-none bg-slate-100 hover:bg-slate-200/70 text-slate-800 text-xs sm:text-sm font-semibold py-2 pl-3 pr-7 rounded-xl border border-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="USD">USD ($)</option>
+            <option value="UGX">UGX (Sh)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="KES">KES (KSh)</option>
+            <option value="NGN">NGN (₦)</option>
+          </select>
+          <svg class="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pb-12">
+
+    <!-- Desktop Title Bar -->
+    <div class="hidden lg:flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Monthly Budget Dashboard</h1>
+        <p class="text-sm text-slate-500 mt-0.5">December 2026 Setup • One-time purchase • Saved locally in your browser</p>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate-500">
+        <a href="mailto:shoppennypilot@gmail.com" class="hover:text-emerald-600 font-medium transition">Support: shoppennypilot@gmail.com</a>
+      </div>
+    </div>
+
+    <!-- Mobile View Title -->
+    <div class="lg:hidden mb-4 flex items-center justify-between">
+      <h1 id="mobile-view-title" class="text-xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
+      <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">Dec 2026</span>
+    </div>
+
+    <!-- Responsive Grid: 1 col mobile (tabbed via bottom nav), 12 col desktop -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (Desktop 7 cols) — Dashboard -->
+      <section id="section-dashboard" class="lg:col-span-7 space-y-6">
+
+        <!-- Hero Leftover Cash Card -->
+        <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
+          <div class="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Leftover Cash Balance</p>
+              <p id="kpi-leftover" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">$1,980.00</p>
+              <p id="kpi-leftover-note" class="text-xs text-slate-300 mt-1.5">Income minus Fixed Bills, Variable Spending &amp; Savings</p>
+            </div>
+            <div class="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-white/10 self-start sm:self-auto">
+              <span class="text-xs text-slate-300">Savings Rate</span>
+              <span id="kpi-savings-rate" class="text-sm font-bold text-emerald-400">9.6%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Summary Breakdown Cards -->
+        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Income</span>
+            <p id="kpi-income" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1 truncate">$5,000.00</p>
+            <p id="kpi-income-count" class="text-[11px] text-slate-400 mt-1">2 entries</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Fixed Bills</span>
+            <p id="kpi-fixed" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 truncate">$1,290.00</p>
+            <p id="kpi-fixed-count" class="text-[11px] text-slate-400 mt-1">7 entries</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Variable Spending</span>
+            <p id="kpi-variable" class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1 truncate">$1,250.00</p>
+            <p id="kpi-variable-count" class="text-[11px] text-slate-400 mt-1">6 entries</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Savings</span>
+            <p id="kpi-savings" class="text-xl sm:text-2xl font-extrabold text-sky-600 mt-1 truncate">$480.00</p>
+            <p id="kpi-savings-count" class="text-[11px] text-slate-400 mt-1">2 entries</p>
+          </div>
+        </div>
+
+        <!-- SVG Donut Chart & Category Progress Bars -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Spending &amp; Allocation Breakdown</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Fixed bills, variable spending &amp; savings vs. income</p>
+            </div>
+            <span id="chart-badge" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg">Outflows</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+            <!-- Donut Chart -->
+            <div class="sm:col-span-5 flex justify-center">
+              <div class="relative w-44 h-44">
+                <svg id="donut-svg" viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+                  <circle cx="60" cy="60" r="46" fill="none" stroke="#f1f5f9" stroke-width="16"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated</span>
+                  <span id="donut-center-value" class="text-base font-extrabold text-slate-900 truncate max-w-full">$3,020</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Horizontal Category Bars -->
+            <div id="category-bars" class="sm:col-span-7 space-y-3">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Upgrade Banner -->
+        <div class="bg-gradient-to-br from-emerald-800 to-slate-900 rounded-2xl p-5 text-white shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Starter Edition • $7.99</p>
+              <h3 class="text-sm sm:text-base font-bold">Need Bill Tracker, Annual Budget &amp; Custom Categories?</h3>
+              <p class="text-xs text-emerald-100/80">Upgrade once to <strong class="text-white">Complete Edition ($14.99)</strong> on Selar — zero monthly fees.</p>
+            </div>
+            <a href="https://selar.com/m/pennypilot" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition flex-shrink-0">
+              Upgrade Now
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (Desktop 5 cols) — Quick-Add, Transaction Log, Backup -->
+      <aside class="lg:col-span-5 space-y-6">
+
+        <!-- Quick-Add Form -->
+        <div id="section-add" class="hidden lg:block bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+          <h2 class="text-base font-bold text-slate-900 mb-4">Quick-Add Transaction</h2>
+          <form id="tx-form" class="space-y-4">
+            <!-- Type Selector -->
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-type="income" class="type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-600 border-slate-200">Income</button>
+              <button type="button" data-type="fixed" class="type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-900 text-white border-slate-900">Fixed Bill</button>
+              <button type="button" data-type="variable" class="type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-600 border-slate-200">Variable</button>
+              <button type="button" data-type="savings" class="type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-600 border-slate-200">Savings</button>
+            </div>
+            <input type="hidden" id="input-type" value="fixed">
+
+            <!-- Category -->
+            <div>
+              <label for="input-category" class="block text-xs font-semibold text-slate-600 mb-1.5">Category</label>
+              <div class="relative">
+                <select id="input-category" required class="appearance-none w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 pr-9"></select>
+                <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              </div>
+            </div>
+
+            <!-- Amount & Date -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="input-amount" class="block text-xs font-semibold text-slate-600 mb-1.5">Amount</label>
+                <div class="relative">
+                  <span id="form-currency-sym" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">$</span>
+                  <input type="number" id="input-amount" step="0.01" min="0.01" placeholder="0.00" required class="w-full pl-9 pr-3 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+              </div>
+              <div>
+                <label for="input-date" class="block text-xs font-semibold text-slate-600 mb-1.5">Date</label>
+                <input type="date" id="input-date" required class="w-full px-3 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+            </div>
+
+            <!-- Note -->
+            <div>
+              <label for="input-note" class="block text-xs font-semibold text-slate-600 mb-1.5">Note (optional)</label>
+              <input type="text" id="input-note" maxlength="60" placeholder="e.g. Monthly rent payment" class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+              Save Transaction
+            </button>
+          </form>
+        </div>
+
+        <!-- Transaction Log -->
+        <div id="section-log" class="hidden lg:block bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+            <h2 class="text-base font-bold text-slate-900">Transaction Log</h2>
+            <select id="filter-type" class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="all">All Types</option>
+              <option value="income">Income</option>
+              <option value="fixed">Fixed Bills</option>
+              <option value="variable">Variable</option>
+              <option value="savings">Savings</option>
+            </select>
+          </div>
+
+          <!-- Search Box -->
+          <div class="relative mb-4">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="search-input" placeholder="Search category or note..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+
+          <!-- List -->
+          <div id="tx-list" class="space-y-2 lg:max-h-[380px] lg:overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+
+        <!-- Backup & Settings -->
+        <div id="section-settings" class="hidden lg:block bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Backup &amp; Settings</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Move your data between phone &amp; PC for free using JSON backup files.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button id="btn-export-json" class="flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold py-3 px-3 rounded-xl transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export JSON
+            </button>
+            <label for="input-import-json" class="flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-semibold py-3 px-3 rounded-xl cursor-pointer transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              Import JSON
+              <input type="file" id="input-import-json" accept="application/json" class="hidden">
+            </label>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+            <button id="btn-reset-sample" class="text-xs font-semibold text-slate-600 hover:text-emerald-700 underline">Restore Dec 2026 Sample</button>
+            <button id="btn-clear-data" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-lg transition">Clear Sample Data</button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
+            <p><strong>Store:</strong> <a href="https://selar.com/m/pennypilot" target="_blank" rel="noopener noreferrer" class="text-emerald-600 underline">selar.com/m/pennypilot</a></p>
+            <p><strong>Support:</strong> <a href="mailto:shoppennypilot@gmail.com" class="text-emerald-600 underline">shoppennypilot@gmail.com</a></p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
+    <div class="grid grid-cols-4 h-16 max-w-md mx-auto">
+      <button type="button" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-emerald-600 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
+        <span class="text-[10px]">Dashboard</span>
+      </button>
+      <button type="button" data-tab="add" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+        <span class="text-[10px]">Quick-Add</span>
+      </button>
+      <button type="button" data-tab="log" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        <span class="text-[10px]">Log</span>
+      </button>
+      <button type="button" data-tab="settings" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span class="text-[10px]">Backup</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'pennypilot_starter_v1';
+      const CURRENCY_KEY = 'pennypilot_starter_currency_v1';
+
+      const CURRENCY_META = {
+        USD: { symbol: '$', decimals: 2 },
+        UGX: { symbol: 'Sh ', decimals: 0 },
+        EUR: { symbol: '€', decimals: 2 },
+        GBP: { symbol: '£', decimals: 2 },
+        KES: { symbol: 'KSh ', decimals: 0 },
+        NGN: { symbol: '₦', decimals: 0 }
+      };
+
+      const CATEGORIES = {
+        income: ['Paycheck', 'Side income'],
+        fixed: ['Rent', 'Electricity', 'Internet', 'Phone', 'Car insurance', 'Subscriptions', 'Student loan'],
+        variable: ['Groceries', 'Dining out', 'Transport', 'Household', 'Personal', 'Entertainment'],
+        savings: ['Emergency fund', 'Travel fund']
+      };
+
+      const GROUP_COLORS = {
+        fixed: '#0f172a',    // slate-900
+        variable: '#f43f5e', // rose-500
+        savings: '#0284c7'   // sky-600
+      };
+
+      const TYPE_LABELS = {
+        income: 'Income',
+        fixed: 'Fixed Bill',
+        variable: 'Variable',
+        savings: 'Savings'
+      };
+
+      // Exact December 2026 sample data matching the Google Sheet:
+      // Income: $5,000.00 | Fixed Bills: $1,290.00 | Variable: $1,250.00 | Savings: $480.00 | Leftover: $1,980.00
+      function getDefaultSampleData() {
+        return [
+          { id: 's-1', type: 'income', category: 'Paycheck', amount: 4500, date: '2026-12-01', note: 'Monthly paycheck' },
+          { id: 's-2', type: 'income', category: 'Side income', amount: 500, date: '2026-12-10', note: 'Side hustle payout' },
+          // Fixed Bills totaling $1,290.00
+          { id: 's-3', type: 'fixed', category: 'Rent', amount: 750, date: '2026-12-01', note: 'Apartment rent' },
+          { id: 's-4', type: 'fixed', category: 'Electricity', amount: 90, date: '2026-12-03', note: 'Power bill' },
+          { id: 's-5', type: 'fixed', category: 'Internet', amount: 60, date: '2026-12-04', note: 'Home fiber WiFi' },
+          { id: 's-6', type: 'fixed', category: 'Phone', amount: 45, date: '2026-12-05', note: 'Mobile plan' },
+          { id: 's-7', type: 'fixed', category: 'Car insurance', amount: 110, date: '2026-12-07', note: 'Monthly premium' },
+          { id: 's-8', type: 'fixed', category: 'Subscriptions', amount: 35, date: '2026-12-08', note: 'Cloud & media' },
+          { id: 's-9', type: 'fixed', category: 'Student loan', amount: 200, date: '2026-12-15', note: 'Scheduled payment' },
+          // Variable Spending totaling $1,250.00
+          { id: 's-10', type: 'variable', category: 'Groceries', amount: 480, date: '2026-12-06', note: 'Monthly groceries' },
+          { id: 's-11', type: 'variable', category: 'Dining out', amount: 190, date: '2026-12-09', note: 'Restaurants & coffee' },
+          { id: 's-12', type: 'variable', category: 'Transport', amount: 210, date: '2026-12-11', note: 'Fuel & rides' },
+          { id: 's-13', type: 'variable', category: 'Household', amount: 130, date: '2026-12-12', note: 'Home supplies' },
+          { id: 's-14', type: 'variable', category: 'Personal', amount: 120, date: '2026-12-14', note: 'Care & essentials' },
+          { id: 's-15', type: 'variable', category: 'Entertainment', amount: 120, date: '2026-12-18', note: 'Movies & outings' },
+          // Savings totaling $480.00
+          { id: 's-16', type: 'savings', category: 'Emergency fund', amount: 300, date: '2026-12-02', note: 'Auto transfer' },
+          { id: 's-17', type: 'savings', category: 'Travel fund', amount: 180, date: '2026-12-02', note: 'Future trip fund' }
+        ];
+      }
+
+      let transactions = [];
+      let currentCurrency = 'USD';
+      let deferredInstallPrompt = null;
+
+      // DOM elements
+      const currencySelect = document.getElementById('currency-select');
+      const formCurrencySym = document.getElementById('form-currency-sym');
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      const txForm = document.getElementById('tx-form');
+      const inputType = document.getElementById('input-type');
+      const inputCategory = document.getElementById('input-category');
+      const inputAmount = document.getElementById('input-amount');
+      const inputDate = document.getElementById('input-date');
+      const inputNote = document.getElementById('input-note');
+      const txList = document.getElementById('tx-list');
+      const filterType = document.getElementById('filter-type');
+      const searchInput = document.getElementById('search-input');
+
+      const confirmModal = document.getElementById('confirm-modal');
+      const confirmCancel = document.getElementById('confirm-cancel');
+      const confirmOk = document.getElementById('confirm-ok');
+
+      // Mobile nav sections
+      const sections = {
+        dashboard: document.getElementById('section-dashboard'),
+        add: document.getElementById('section-add'),
+        log: document.getElementById('section-log'),
+        settings: document.getElementById('section-settings')
+      };
+      const mobileViewTitle = document.getElementById('mobile-view-title');
+      const mobileNavBtns = document.querySelectorAll('.mobile-nav-btn');
+
+      // ============================================================
+      // Smart PWA Install Logic
+      // ============================================================
+      const pwaBanner = document.getElementById('pwa-install-banner');
+      const btnPwaInstall = document.getElementById('btn-pwa-install');
+      const btnPwaDismiss = document.getElementById('btn-pwa-dismiss');
+      const iosBanner = document.getElementById('ios-install-banner');
+      const btnIosDismiss = document.getElementById('btn-ios-dismiss');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        pwaBanner.classList.remove('hidden');
+      });
+
+      btnPwaInstall.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        pwaBanner.classList.add('hidden');
+      });
+
+      btnPwaDismiss.addEventListener('click', () => pwaBanner.classList.add('hidden'));
+
+      // Detect iOS Safari (non-standalone)
+      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isIos && !isStandalone && !sessionStorage.getItem('pp_ios_dismissed')) {
+        iosBanner.classList.remove('hidden');
+      }
+      btnIosDismiss.addEventListener('click', () => {
+        iosBanner.classList.add('hidden');
+        sessionStorage.setItem('pp_ios_dismissed', '1');
+      });
+
+      // ============================================================
+      // Storage & Formatting
+      // ============================================================
+      function loadState() {
+        try {
+          const cur = localStorage.getItem(CURRENCY_KEY);
+          if (cur && CURRENCY_META[cur]) currentCurrency = cur;
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            transactions = Array.isArray(parsed) ? parsed : getDefaultSampleData();
+          } else {
+            transactions = getDefaultSampleData();
+            saveState();
+          }
+        } catch (err) {
+          console.error(err);
+          transactions = getDefaultSampleData();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function formatMoney(amount, compact = false) {
+        const meta = CURRENCY_META[currentCurrency] || CURRENCY_META.USD;
+        const abs = Math.abs(amount);
+        const formatted = abs.toLocaleString(undefined, {
+          minimumFractionDigits: compact ? 0 : meta.decimals,
+          maximumFractionDigits: compact ? 0 : meta.decimals
+        });
+        return (amount < 0 ? '-' : '') + meta.symbol + formatted;
+      }
+
+      function showToast(msg) {
+        toastMessage.textContent = msg;
+        toast.classList.remove('opacity-0', '-translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(window.__ppToast);
+        window.__ppToast = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', '-translate-y-2');
+        }, 2400);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ============================================================
+      // Navigation & Form Helpers
+      // ============================================================
+      function switchMobileTab(tab) {
+        const titles = { dashboard: 'Dashboard', add: 'Quick-Add', log: 'Transaction Log', settings: 'Backup & Settings' };
+        mobileViewTitle.textContent = titles[tab] || 'Dashboard';
+
+        Object.entries(sections).forEach(([key, el]) => {
+          el.classList.toggle('hidden', key !== tab);
+        });
+
+        mobileNavBtns.forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('text-emerald-600', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('font-medium', !active);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function setFormType(type) {
+        inputType.value = type;
+        document.querySelectorAll('.type-btn').forEach(btn => {
+          const active = btn.dataset.type === type;
+          if (active) {
+            btn.className = 'type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-900 text-white border-slate-900 shadow-sm';
+          } else {
+            btn.className = 'type-btn py-2.5 px-2 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+          }
+        });
+        const list = CATEGORIES[type] || [];
+        inputCategory.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+      }
+
+      // ============================================================
+      // Render Dashboard, Donut Chart & Transaction Log
+      // ============================================================
+      function renderDashboard() {
+        const sums = { income: 0, fixed: 0, variable: 0, savings: 0 };
+        const counts = { income: 0, fixed: 0, variable: 0, savings: 0 };
+
+        transactions.forEach(t => {
+          if (sums[t.type] !== undefined) {
+            sums[t.type] += Number(t.amount) || 0;
+            counts[t.type] += 1;
+          }
+        });
+
+        const leftover = sums.income - sums.fixed - sums.variable - sums.savings;
+        const savingsRate = sums.income > 0 ? ((sums.savings / sums.income) * 100).toFixed(1) : '0.0';
+
+        document.getElementById('kpi-leftover').textContent = formatMoney(leftover);
+        document.getElementById('kpi-leftover').className = `text-3xl sm:text-4xl font-extrabold tracking-tight mt-1 ${leftover >= 0 ? 'text-white' : 'text-rose-400'}`;
+        document.getElementById('kpi-savings-rate').textContent = `${savingsRate}%`;
+
+        document.getElementById('kpi-income').textContent = formatMoney(sums.income);
+        document.getElementById('kpi-fixed').textContent = formatMoney(sums.fixed);
+        document.getElementById('kpi-variable').textContent = formatMoney(sums.variable);
+        document.getElementById('kpi-savings').textContent = formatMoney(sums.savings);
+
+        document.getElementById('kpi-income-count').textContent = `${counts.income} ${counts.income === 1 ? 'entry' : 'entries'}`;
+        document.getElementById('kpi-fixed-count').textContent = `${counts.fixed} ${counts.fixed === 1 ? 'entry' : 'entries'}`;
+        document.getElementById('kpi-variable-count').textContent = `${counts.variable} ${counts.variable === 1 ? 'entry' : 'entries'}`;
+        document.getElementById('kpi-savings-count').textContent = `${counts.savings} ${counts.savings === 1 ? 'entry' : 'entries'}`;
+
+        renderChart(sums);
+      }
+
+      function renderChart(sums) {
+        const totalOut = sums.fixed + sums.variable + sums.savings;
+        document.getElementById('donut-center-value').textContent = formatMoney(totalOut, true);
+        const svg = document.getElementById('donut-svg');
+        while (svg.children.length > 1) svg.removeChild(svg.lastChild);
+
+        const barsContainer = document.getElementById('category-bars');
+        if (totalOut <= 0) {
+          barsContainer.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Add bills, spending, or savings to see the breakdown.</p>`;
+          return;
+        }
+
+        const groups = [
+          { key: 'fixed', label: 'Fixed Bills', amount: sums.fixed, color: GROUP_COLORS.fixed },
+          { key: 'variable', label: 'Variable Spending', amount: sums.variable, color: GROUP_COLORS.variable },
+          { key: 'savings', label: 'Savings', amount: sums.savings, color: GROUP_COLORS.savings }
+        ];
+
+        const radius = 46;
+        const circumference = 2 * Math.PI * radius;
+        let offset = 0;
+
+        groups.forEach(g => {
+          if (g.amount <= 0) return;
+          const dash = (g.amount / totalOut) * circumference;
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', '60');
+          circle.setAttribute('cy', '60');
+          circle.setAttribute('r', String(radius));
+          circle.setAttribute('fill', 'none');
+          circle.setAttribute('stroke', g.color);
+          circle.setAttribute('stroke-width', '16');
+          circle.setAttribute('stroke-dasharray', `${dash} ${circumference - dash}`);
+          circle.setAttribute('stroke-dashoffset', String(-offset));
+          circle.setAttribute('class', 'donut-segment');
+          svg.appendChild(circle);
+          offset += dash;
+        });
+
+        barsContainer.innerHTML = groups.map(g => {
+          const pct = Math.round((g.amount / totalOut) * 100);
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs sm:text-sm">
+                <span class="flex items-center gap-2 font-semibold text-slate-700">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${g.color}"></span>
+                  ${g.label}
+                </span>
+                <span class="font-bold text-slate-900">${formatMoney(g.amount)} <span class="text-slate-400 font-medium">(${pct}%)</span></span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-2.5 rounded-full transition-all duration-500" style="width:${pct}%; background:${g.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderLog() {
+        const fType = filterType.value;
+        const query = searchInput.value.trim().toLowerCase();
+
+        const filtered = transactions
+          .filter(t => fType === 'all' || t.type === fType)
+          .filter(t => !query || t.category.toLowerCase().includes(query) || (t.note || '').toLowerCase().includes(query))
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        if (filtered.length === 0) {
+          txList.innerHTML = `<div class="text-center py-8 border border-dashed border-slate-200 rounded-xl text-xs text-slate-400">No matching transactions.</div>`;
+          return;
+        }
+
+        const badgeMap = {
+          income: 'bg-emerald-50 text-emerald-700',
+          fixed: 'bg-slate-100 text-slate-700',
+          variable: 'bg-rose-50 text-rose-700',
+          savings: 'bg-sky-50 text-sky-700'
+        };
+
+        txList.innerHTML = filtered.map(item => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/60 transition">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.category)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${badgeMap[item.type] || 'bg-slate-100 text-slate-600'}">${TYPE_LABELS[item.type] || item.type}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(item.date)}${item.note ? ' • ' + escapeHtml(item.note) : ''}</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <span class="text-sm font-bold ${item.type === 'income' ? 'text-emerald-600' : 'text-slate-900'}">${item.type === 'income' ? '+' : '−'}${formatMoney(item.amount)}</span>
+              <button type="button" data-id="${item.id}" class="del-btn p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderAll() {
+        currencySelect.value = currentCurrency;
+        formCurrencySym.textContent = (CURRENCY_META[currentCurrency] || CURRENCY_META.USD).symbol.trim();
+        renderDashboard();
+        renderLog();
+      }
+
+      // ============================================================
+      // Events
+      // ============================================================
+      document.querySelectorAll('.type-btn').forEach(btn => {
+        btn.addEventListener('click', () => setFormType(btn.dataset.type));
+      });
+
+      mobileNavBtns.forEach(btn => {
+        btn.addEventListener('click', () => switchMobileTab(btn.dataset.tab));
+      });
+
+      currencySelect.addEventListener('change', (e) => {
+        currentCurrency = e.target.value;
+        try { localStorage.setItem(CURRENCY_KEY, currentCurrency); } catch (_) {}
+        renderAll();
+        showToast(`Display switched to ${currentCurrency}`);
+      });
+
+      txForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = parseFloat(inputAmount.value);
+        if (isNaN(amount) || amount <= 0) {
+          showToast('Enter a valid amount.');
+          return;
+        }
+        transactions.unshift({
+          id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          type: inputType.value,
+          category: inputCategory.value,
+          amount,
+          date: inputDate.value,
+          note: inputNote.value.trim()
+        });
+        saveState();
+        renderAll();
+        inputAmount.value = '';
+        inputNote.value = '';
+        showToast('Transaction saved!');
+        if (window.innerWidth < 1024) switchMobileTab('dashboard');
+      });
+
+      txList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.del-btn');
+        if (!btn) return;
+        transactions = transactions.filter(t => t.id !== btn.dataset.id);
+        saveState();
+        renderAll();
+        showToast('Deleted transaction');
+      });
+
+      filterType.addEventListener('change', renderLog);
+      searchInput.addEventListener('input', renderLog);
+
+      // Export JSON Backup
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ app: 'PennyPilot Starter', exportedAt: new Date().toISOString(), currency: currentCurrency, transactions }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pennypilot-starter-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON backup exported!');
+      });
+
+      // Import JSON Backup
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            const list = Array.isArray(data) ? data : data.transactions;
+            if (!Array.isArray(list)) throw new Error('Invalid backup');
+            transactions = list;
+            if (data.currency && CURRENCY_META[data.currency]) {
+              currentCurrency = data.currency;
+              localStorage.setItem(CURRENCY_KEY, currentCurrency);
+            }
+            saveState();
+            renderAll();
+            showToast('Backup restored successfully!');
+          } catch (_) {
+            showToast('Invalid JSON backup file.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Restore Dec 2026 sample
+      document.getElementById('btn-reset-sample').addEventListener('click', () => {
+        transactions = getDefaultSampleData();
+        saveState();
+        renderAll();
+        showToast('Dec 2026 sample data restored');
+      });
+
+      // Clear Data Modal
+      document.getElementById('btn-clear-data').addEventListener('click', () => {
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      });
+      confirmCancel.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+      });
+      confirmOk.addEventListener('click', () => {
+        transactions = [];
+        saveState();
+        renderAll();
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        showToast('All data cleared.');
+      });
+
+      // Init
+      inputDate.value = new Date().toISOString().slice(0, 10);
+      loadState();
+      setFormType('fixed');
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
